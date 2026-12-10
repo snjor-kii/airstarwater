@@ -107,7 +107,7 @@ function createWaterSurface(sky, spots) {
   // devices without a GL context. An unavailable shader never blocks a check-in.
   async function prepare() {
     try {
-      const water = new Image(); water.src = 'assets/water.jpg';
+      const water = new Image(); water.src = 'assets/water-dusk.jpg';
       const art = sky.querySelector('.sky-art');
       await Promise.all([water.decode(), art.decode()]);
       gpu = waterOptics(canvas,water,art);
