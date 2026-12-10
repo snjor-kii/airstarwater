@@ -2,8 +2,6 @@
 const LagoonScene = (() => {
   const tau = Math.PI * 2;
   const {sin, cos} = Math;
-  // Print the jellyfish into the paper wash once. The only movement they can
-  // receive is the same local surface refraction as the pigment around them.
   function paintWater(ctx, w, h, wash) {
     if (wash) {
       ctx.drawImage(wash, 0, 0, w, h);
@@ -15,75 +13,6 @@ const LagoonScene = (() => {
       ctx.fillStyle = blue;
       ctx.fillRect(0, 0, w, h);
     }
-    jellyfishPrint(ctx, w*.194, h*.743, w*.094, -.24, .71);
-    jellyfishPrint(ctx, w*.405, h*.858, w*.056, .16, .43);
-  }
-
-  function jellyfishPrint(ctx, x, y, size, tilt, opacity) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    ctx.scale(size, size);
-    ctx.globalAlpha = opacity;
-    ctx.lineCap = 'round';
-
-    for (let i = 0; i < 8; i++) {
-      const root = (i - 3.5) * .127;
-      const length = .78 + .53 * (.5 + .5 * sin(i * 8.2 + tilt));
-      const ink = ctx.createLinearGradient(0, 0, 0, length);
-      ink.addColorStop(0, 'rgba(91,151,202,.49)');
-      ink.addColorStop(.34, 'rgba(130,180,216,.36)');
-      ink.addColorStop(1, 'rgba(197,233,249,0)');
-      ctx.beginPath();
-      ctx.moveTo(root, .04);
-      ctx.bezierCurveTo(root+.17, length*.31, root-.17, length*.62, root+.14*sin(i*5.1), length);
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = i % 3 ? .017 : .026;
-      ctx.stroke();
-    }
-    for (let i = -1; i <= 1; i++) {
-      const x = i * .115;
-      ctx.beginPath();
-      ctx.moveTo(x, -.08);
-      ctx.bezierCurveTo(x + .18, .18, x - .14, .32, x + .1*i, .69 - .11*Math.abs(i));
-      ctx.strokeStyle = 'rgba(234,250,255,.46)';
-      ctx.lineWidth = .061;
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(-.62, .045);
-    ctx.bezierCurveTo(-.66, -.24, -.36, -.64, -.045, -.647);
-    ctx.bezierCurveTo(.27, -.66, .62, -.36, .64, .012);
-    ctx.quadraticCurveTo(.54, .169, .39, .094);
-    ctx.quadraticCurveTo(.2, .178, .04, .112);
-    ctx.quadraticCurveTo(-.12, .183, -.28, .104);
-    ctx.quadraticCurveTo(-.52, .159, -.62, .045);
-    ctx.closePath();
-    const bell = ctx.createLinearGradient(-.16, -.63, .1, .15);
-    bell.addColorStop(0, 'rgba(246,253,255,.9)');
-    bell.addColorStop(.33, 'rgba(222,244,253,.61)');
-    bell.addColorStop(.72, 'rgba(133,188,225,.16)');
-    bell.addColorStop(1, 'rgba(101,158,208,.42)');
-    ctx.fillStyle = bell;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(116,174,215,.37)';
-    ctx.lineWidth = .019;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(247,254,255,.53)';
-    ctx.lineWidth = .028;
-    ctx.beginPath();
-    ctx.moveTo(-.47, -.23);
-    ctx.quadraticCurveTo(-.31, -.53, -.063, -.565);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(132,183,219,.33)';
-    ctx.lineWidth = .015;
-    for (let i = -2; i <= 2; i++) {
-      ctx.beginPath();
-      ctx.moveTo(-.047, -.61);
-      ctx.quadraticCurveTo(i * .19, -.41, i * .24 + .02, .079);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   const forewing = new Path2D('M0 3C6-10 16-21 28-23C34-24 37-21 36-16C34-8 31-6 27-4C26 0 20 0 16 2L0 5Z');
