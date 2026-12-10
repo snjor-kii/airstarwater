@@ -266,26 +266,24 @@
       posterText(ctx, s.name, x, labelY, {size: 25, weight: 650, color: blue, align: 'center', maxWidth: 140});
     });
 
-    // One compact completion block, then the event and credits at the bottom edge.
-    wash(ctx, W * .18, H * .791, W * .36, H * .2, .69);
+    // Anchor the completion block in the lower-left margin, above the event name.
+    wash(ctx, W * .18, H * .837, W * .34, H * .16, .69);
     wash(ctx, W * .16, H * .936, W * .28, H * .094, .57);
-    const markY = H * .705;
-    ctx.fillStyle = '#5a95ba';
-    ctx.fillRect(L, markY, 44, 2);
+    const rankY = H * .821;
     if (state.all) {
       const value = num(state.all);
       const weight = 750;
       ctx.font = weight + ' 78px ' + SANS;
       const size = Math.min(78, Math.floor(78 * (block - 86) / ctx.measureText(value).width));
       ctx.font = weight + ' ' + size + 'px ' + SANS;
-      const x = L + 38, y = markY + 104;
+      const x = L + 38;
       const width = ctx.measureText(value).width;
-      posterText(ctx, R.rankPrefix, L, y, {size: 29, weight: 650, color: blue});
-      posterText(ctx, value, x, y, {size, weight, color: blue});
-      posterText(ctx, R.rankSuffix, x + width + 13, y, {size: 29, weight: 650, color: blue});
-      posterText(ctx, R.rankAfter, L, y + 46, {size: 30, weight: 600, maxWidth: block});
+      posterText(ctx, R.rankPrefix, L, rankY, {size: 29, weight: 650, color: blue});
+      posterText(ctx, value, x, rankY, {size, weight, color: blue});
+      posterText(ctx, R.rankSuffix, x + width + 13, rankY, {size: 29, weight: 650, color: blue});
+      posterText(ctx, R.rankAfter, L, rankY + 42, {size: 30, weight: 600, maxWidth: block});
     } else {
-      posterText(ctx, R.noRank, L, markY + 81, {size: 41, weight: 750, maxWidth: block});
+      posterText(ctx, R.noRank, L, rankY, {size: 41, weight: 750, maxWidth: block});
     }
     if (state.name) {
       const chars = [...state.name];
@@ -295,10 +293,9 @@
       while (chars.length > 1 && ctx.measureText(id).width > block) {
         chars.pop(); id = handle() + '…';
       }
-      posterText(ctx, id, L, markY + (state.all ? 204 : 132), {size: 26, color: muted, maxWidth: block});
+      posterText(ctx, id, L, rankY + (state.all ? 93 : 51), {size: 26, color: muted, maxWidth: block});
     }
     posterText(ctx, R.footer, L, H * .931, {size: 25, weight: 700, maxWidth: block});
-    posterText(ctx, R.credits, L, H * .931 + 35, {size: 20, color: muted, maxWidth: block});
 
     const tw = W * .5, th = tw * title.height / title.width;
     ctx.save();
