@@ -37,15 +37,17 @@ const LagoonScene = (() => {
     ctx.restore();
   }
   function flight(i, t) {
-    const f = t * (.56 + i * .06) + i * 2.53;
-    const x = [.36, .70, .196][i] + [.165, .14, .09][i] * sin(f) + .025 * sin(2.12 * f);
-    const y = [.285, .628, .45][i] + [.085, .095, .092][i] * cos(f * .94) - .012 * sin(f * 3.2);
-    return {x, y, roll: -.31 * cos(f) + .2 * sin(f * .6), scale: [1, .70, .54][i]};
+    const f = t * (.27 + i * .032) + i * 2.53;
+    const x = [.36, .70, .196][i] + [.165, .14, .09][i] * sin(f) + .018 * sin(2.12 * f);
+    const y = [.285, .628, .45][i] + [.085, .095, .092][i] * cos(f * .94) - .008 * sin(f * 3.2);
+    return {x, y, roll: -.24 * cos(f) + .14 * sin(f * .6), scale: [1, .70, .54][i]};
   }
   function butterfly(ctx, w, h, pose, i, t, alpha, reflection) {
     const {x, y, roll, scale} = pose;
-    const flutter = sin(t * (i === 0 ? 22 : 27) + i * 1.5 + .7 * sin(t * 2.7));
-    const fold = .21 + .76 * Math.abs(flutter);
+    // Ease into a few strokes and back to a glide with the wings open.
+    const effort = .5 - .5 * cos(tau * (t / (2.6 + i * .24) + i * .23));
+    const flutter = cos(tau * (t * (1.95 + i * .18) + i * .31));
+    const fold = .93 - (.028 + .44 * effort ** 2) * (.5 + .5 * flutter);
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.translate(w * x, h * y + (reflection ? w * .045 : 0));
     const s = w * .00123 * scale;

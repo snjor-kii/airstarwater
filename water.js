@@ -82,6 +82,7 @@ function createWaterSurface(sky, spots) {
   const paintFallback = bg && lagoonCanvas(bg, shade, plate, waves);
   const step = 1 / 120;
   const fall = .30;
+  const dipHalf = .76;
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
   const smooth = n => (n = clamp(n), n * n * (3 - 2 * n));
   const lerp = (a, b, n) => a + (b - a) * n;
@@ -155,10 +156,10 @@ function createWaterSurface(sky, spots) {
   function flight(i) {
     const pose = LagoonScene.flight(i, time);
     if (i === 1) {
-      const along = clamp((time - nextKiss + .41) / .82);
-      const dip = Math.sin(Math.PI * along);
-      pose.y += .036 * dip;
-      pose.roll += .16 * dip;
+      const along = clamp((time - nextKiss + dipHalf) / (2 * dipHalf));
+      const dip = Math.sin(Math.PI * along) ** 2;
+      pose.y += .025 * dip;
+      pose.roll += .095 * dip;
     }
     return pose;
   }
@@ -195,8 +196,8 @@ function createWaterSurface(sky, spots) {
         const {x, y} = flight(1);
         if (clearAt(x, y, poolState(1, false)) < .68) land(x, y + .012, .25);
       }
-      if (time > nextKiss + .41) {
-        nextKiss = time + 9;
+      if (time > nextKiss + dipHalf) {
+        nextKiss = time + 12;
         touched = false;
       }
       carry += dt;
@@ -237,8 +238,8 @@ function createWaterSurface(sky, spots) {
         let alpha = [1, .84, .76][i] * (1 - finish) * (1 - .85 * clearAt(pose.x, pose.y, poolData));
         // The last live butterfly meets the one painted into the original art.
         if (finale && i === 0) {
-          const home = smooth((progress - .08) / .86), start = phase.home;
-          pose = {x: lerp(start.x, .298, home) + .072 * Math.sin(Math.PI * home), y: lerp(start.y, .206, home) - .092 * Math.sin(Math.PI * home),
+          const home = smooth((progress - .03) / .95), start = phase.home;
+          pose = {x: lerp(start.x, .298, home) + .039 * Math.sin(Math.PI * home), y: lerp(start.y, .206, home) - .049 * Math.sin(Math.PI * home),
             roll: lerp(start.roll, -.32, home), scale: lerp(1, .9, home)};
           alpha = 1 - smooth((progress - .82) / .18);
         }
