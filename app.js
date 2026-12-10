@@ -13,7 +13,7 @@
   const SPOTS = T.spots;
   const BG = 'assets/bg.jpg?v=8';
   const TITLE = 'assets/title.png?v=2'; // 「千里又万里」手写标题，蓝色透明底
-  const STORE = 'airstar-v2';
+  const STORE = new URLSearchParams(location.search).has('demo') ? 'airstar-water-demo' : 'airstar-v2';
   const STAR = 'M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z';
   const SERIF = '"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif';
   const SANS = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
@@ -71,7 +71,9 @@
   const pad = n => String(n).padStart(2, '0');
   const fmt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const litCount = () => SPOTS.filter(s => state.stars[s.id]).length;
-  function render() {
+  const water = createWaterSurface($('#sky'), SPOTS);
+  let arrivalTimer, rankGeneration = 0;
+  function render(arrival) {
     const n = litCount();
     $('#count').innerHTML = tplHtml(T.sky.count, { n: `<b>${n}</b>`, total: SPOTS.length });
     document.querySelectorAll('.star').forEach(g => {
@@ -86,6 +88,7 @@
       </div>`;
     }).join('');
     $('#cta').hidden = n < SPOTS.length;
+    return water.sync(state.stars, arrival);
   }
 
   let toastTimer;
@@ -103,7 +106,7 @@
     if (state.stars[id]) return toast(tpl(T.toast.already, { name: spot.name }));
     state.stars[id] = { t: Date.now() };
     save();
-    render();
+    const waterDelay = render(id);
     const g = document.querySelector(`.star[data-id="${id}"]`);
     g.classList.remove('pop');
     void g.getBoundingClientRect();
@@ -113,8 +116,10 @@
     const count = litCount();
     const done = count === SPOTS.length;
     // 集齐时先去拿「第几位」，弹窗出现期间请求在后台进行
-    if (done) rankReq = hit('all').then(v => { state.all = v; save(); });
-    setTimeout(() => showLit(spot, count, done), 700);
+    const generation = rankGeneration;
+    if (done) rankReq = hit('all').then(v => { if (generation === rankGeneration) { state.all = v; save(); } });
+    clearTimeout(arrivalTimer);
+    arrivalTimer = setTimeout(() => showLit(spot, count, done), waterDelay);
   }
 
   // ---------- 点亮弹窗：站名 + 这一站的歌词 + 去下一站 ----------
@@ -335,6 +340,7 @@
     $('#demo').hidden = false;
     document.querySelectorAll('#demo [data-spot]').forEach(b => b.onclick = () => light(b.dataset.spot));
     $('#reset').onclick = () => {
+      clearTimeout(arrivalTimer); ++rankGeneration; rankReq = Promise.resolve();
       state = { stars: {}, all: null }; resultUrl = '';
       $('#idm').classList.remove('show'); idDone = null;
       $('#resultImg').removeAttribute('src'); $('#resultLoading').hidden = false; $('#resultLoading').textContent = T.done.loading;

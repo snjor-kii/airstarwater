@@ -7,7 +7,7 @@
 <meta name="description" content="" data-t-attr="content:page.description">
 <title data-t="page.title"></title>
 <link rel="preload" as="image" href="assets/bg.jpg?v=8">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=water1">
 </head>
 <body>
 <header class="nav">
@@ -18,6 +18,10 @@
 <main class="page">
   <section class="sky" id="sky" data-t-attr="aria-label:a11y.sky">
     <img class="sky-art" src="assets/bg.jpg?v=8" width="1200" height="1754" alt="" data-t-attr="alt:a11y.skyArt">
+    <div class="water-surface" aria-hidden="true">
+      <div class="water-clearings"></div>
+      <canvas class="water-film" hidden></canvas>
+    </div>
     <div class="sky-head">
       <span class="eyebrow" data-t="sky.eyebrow"></span>
       <h1 data-t="sky.title"></h1>
@@ -90,6 +94,7 @@
   </div>
 </div>
 
-<script src="app.js?v=13"></script>
+<script src="water.js?v=1"></script>
+<script src="app.js?v=water1"></script>
 </body>
 </html>

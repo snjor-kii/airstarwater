@@ -116,3 +116,18 @@ button{font:inherit;cursor:pointer}
 @keyframes pop{0%{transform:scale(.3) rotate(-60deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(4.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* Only the illustration changes. The original stars and text sit above the water. */
+.sky { isolation: isolate; }
+.water-surface, .water-film, .water-clearings, .water-clearing, .water-rings {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.water-surface { background: #719ee3 url(assets/water.jpg) center / cover; overflow: hidden; }
+.water-film { display: block; }
+.water-clearing { background: url(assets/bg.jpg?v=8) center / cover; }
+.water-clearing { -webkit-mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer));
+  mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer)); }
+.water-rings { inset: auto; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid #ebfbff88; box-shadow: 0 2px 5px #12498a66, inset 0 2px 4px #ffffff66; }
+.sky-head { z-index: 1; }
+.sky:not(.water-complete) .sky-head { color: #122c52; text-shadow: 0 1px 8px #d5eeff96; }
+.sky:not(.water-complete) .sky-head :is(.eyebrow,.count,.count b) { color: #193964; }
