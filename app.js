@@ -3,9 +3,26 @@
   // 点位的 x / y 是星星在插画上的位置（占宽高的百分比），已避开人物；
   // key 写进 NFC 标签和二维码的网址：?spot=1&k=3046db
   const $ = s => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const localFile = location.protocol === 'file:';
+  const DEMO = localFile || params.has('demo');
+  function loadOfflineContent() {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'content-preview.js';
+      script.onload = () => window.airstarPreviewContent ? resolve(window.airstarPreviewContent) : reject();
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
   let T;
   try {
-    T = await (await fetch('content.json', { cache: 'no-cache' })).json();
+    if (localFile) T = await loadOfflineContent();
+    else {
+      const copy = await fetch('content.json', { cache: 'no-cache' });
+      if (!copy.ok) throw new Error(String(copy.status));
+      T = await copy.json();
+    }
   } catch (e) {
     const t = $('#toast'); t.textContent = '文案加载失败，请刷新重试'; t.classList.add('show');
     return;
@@ -13,17 +30,16 @@
   const SPOTS = T.spots;
   const BG = 'assets/bg.jpg?v=8';
   const TITLE = 'assets/title.png?v=2'; // 「千里又万里」手写标题，蓝色透明底
-  const STORE = new URLSearchParams(location.search).has('demo') ? 'airstar-water-demo' : 'airstar-v2';
+  const STORE = DEMO ? 'airstar-water-demo' : 'airstar-v2';
   const STAR = 'M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z';
   const SERIF = '"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif';
   const SANS = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
   const byId = Object.fromEntries(SPOTS.map(s => [s.id, s]));
-  const params = new URLSearchParams(location.search);
-  const DEMO = params.has('demo');
 
   // 「第几位」计数：Abacus 免费计数服务，每次 hit 加一并返回当前值；演示模式用单独的命名空间，不污染正式数据
   const COUNTER = `https://abacus.jasoncameron.dev/hit/${DEMO ? 'aircans-airstar-demo' : 'aircans-airstar'}/`;
   async function hit(key) {
+    if (localFile) return null;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
@@ -106,7 +122,7 @@
     if (state.stars[id]) return toast(tpl(T.toast.already, { name: spot.name }));
     state.stars[id] = { t: Date.now() };
     save();
-    const waterDelay = render(id);
+    const {reveal, hold} = render(id);
     const g = document.querySelector(`.star[data-id="${id}"]`);
     g.classList.remove('pop');
     void g.getBoundingClientRect();
@@ -119,7 +135,11 @@
     const generation = rankGeneration;
     if (done) rankReq = hit('all').then(v => { if (generation === rankGeneration) { state.all = v; save(); } });
     clearTimeout(arrivalTimer);
-    arrivalTimer = setTimeout(() => showLit(spot, count, done), waterDelay);
+    arrivalTimer = setTimeout(() => {
+      water.settle();
+      if (hold) arrivalTimer = setTimeout(() => showLit(spot, count, done), hold);
+      else showLit(spot, count, done);
+    }, reveal);
   }
 
   // ---------- 点亮弹窗：站名 + 这一站的歌词 + 去下一站 ----------
@@ -176,7 +196,7 @@
     await rankReq;
     showDone();
   }
-  $('#lit').onclick = e => { if (e.target.id === 'lit' && !$('#lit').dataset.done) hideLit(); };
+  $('#lit').onclick = e => { if (e.target.id === 'lit' && $('#lit').dataset.done === '0') hideLit(); };
 
   // ---------- 结果图：用同一张插画做底，文字和星星都放在人物以外的留白处 ----------
   const loadImg = src => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
@@ -318,7 +338,7 @@
         $('#resultImg').src = resultUrl;
         $('#resultLoading').hidden = true;
       } catch (e) {
-        $('#resultLoading').textContent = T.done.failed;
+        $('#resultLoading').textContent = localFile ? '请使用本地网页预览生成结果图' : T.done.failed;
       }
     }
   }

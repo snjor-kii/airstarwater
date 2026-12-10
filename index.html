@@ -7,7 +7,7 @@
 <meta name="description" content="" data-t-attr="content:page.description">
 <title data-t="page.title"></title>
 <link rel="preload" as="image" href="assets/bg.jpg?v=8">
-<link rel="stylesheet" href="style.css?v=dusk2">
+<link rel="stylesheet" href="style.css?v=lagoon1">
 </head>
 <body>
 <header class="nav">
@@ -19,8 +19,10 @@
   <section class="sky" id="sky" data-t-attr="aria-label:a11y.sky">
     <img class="sky-art" src="assets/bg.jpg?v=8" width="1200" height="1754" alt="" data-t-attr="alt:a11y.skyArt">
     <div class="water-surface" aria-hidden="true">
+      <canvas class="water-bed"></canvas>
       <div class="water-clearings"></div>
       <canvas class="water-film" hidden></canvas>
+      <canvas class="water-over"></canvas>
     </div>
     <div class="sky-head">
       <span class="eyebrow" data-t="sky.eyebrow"></span>
@@ -28,6 +30,9 @@
       <p class="count" id="count" aria-live="polite"></p>
     </div>
     <div id="stars"></div>
+    <button class="water-motion" type="button" aria-label="暂停水面动效" title="暂停水面动效" hidden>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path class="pause-icon" d="M7 5v10m6-10v10"/><path class="play-icon" d="m7 5 8 5-8 5Z"/></svg>
+    </button>
   </section>
 
   <section class="sheet">
@@ -94,7 +99,8 @@
   </div>
 </div>
 
-<script src="water.js?v=dusk2"></script>
-<script src="app.js?v=water1"></script>
+<script src="water-scene.js?v=lagoon1"></script>
+<script src="water.js?v=lagoon1"></script>
+<script src="app.js?v=lagoon1"></script>
 </body>
 </html>

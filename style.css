@@ -117,17 +117,41 @@ button{font:inherit;cursor:pointer}
 @keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(4.2);opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 
-/* Only the illustration changes. The original stars and text sit above the water. */
-.sky { isolation: isolate; }
-.water-surface, .water-film, .water-clearings, .water-clearing, .water-rings {
+/* The original illustration and stars keep their positions during the reveal. */
+.sky { isolation: isolate; touch-action: pan-y; }
+.water-surface, .water-film, .water-bed, .water-over, .water-clearings, .water-clearing {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
-.water-surface { background: #a0b4cc url(assets/water-dusk.jpg) center / cover; overflow: hidden; }
-.water-film { display: block; }
-.water-clearing { background: url(assets/bg.jpg?v=8) center / cover; }
-.water-clearing { -webkit-mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer));
-  mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer)); }
-.water-rings { inset: auto; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid #ebfbff88; box-shadow: 0 2px 5px #12498a66, inset 0 2px 4px #ffffff66; }
-.sky-head { z-index: 1; }
-.sky:not(.water-complete) .sky-head { color: #122c52; text-shadow: 0 1px 8px #d5eeff96; }
-.sky:not(.water-complete) .sky-head :is(.eyebrow,.count,.count b) { color: #193964; }
+.water-surface {
+  z-index: 1;
+  overflow: hidden;
+  background:
+    radial-gradient(130% 75% at 7% 0%, #e9fafb, #c1e9ef 30%, #a5e2e800 68%),
+    radial-gradient(85% 64% at 70% 47%, #82d1dc99, #6cbdca00 80%),
+    linear-gradient(150deg, #a5dbe7, #60afc7 58%, #3976a8);
+}
+.water-film, .water-bed, .water-over { display: block; }
+.water-clearing {
+  background: url(assets/bg.jpg?v=8) center / cover;
+  -webkit-mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer));
+  mask-image: radial-gradient(circle at var(--cx) var(--cy), black var(--inner), transparent var(--outer));
+}
+.sky-head { z-index: 2; pointer-events: none; }
+#stars { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.star .star-label { color: #355d70; background: #f5fbfde8; }
+.nav small, .lead, .row small, .row .st { color: #426575; }
+.sky:not(.water-complete) .sky-head { color: #153c56; text-shadow: 0 1px 12px #f0fcffef, 0 1px 22px #d2f2ffda; }
+.sky:not(.water-complete) .sky-head :is(.eyebrow, .count) { color: #214f67; }
+.sky:not(.water-complete) .sky-head .count b { color: #165d87; }
+.water-motion {
+  position: absolute; z-index: 4; bottom: 26px; right: 8px;
+  display: grid; place-items: center; min-width: 44px; min-height: 44px;
+  border: 0; background: transparent; color: #24506b;
+}
+.water-motion svg { box-sizing: content-box; border-radius: 50%; padding: 6px; background: #f2fbfcd9; }
+.water-motion .pause-icon { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.water-motion .play-icon { fill: currentColor; display: none; }
+.water-motion[aria-pressed="true"] .play-icon { display: block; }
+.water-motion[aria-pressed="true"] .pause-icon { display: none; }
+.water-motion:hover svg { background: white; }
+.water-motion:focus-visible { outline: 2px solid #164d70; outline-offset: -4px; border-radius: 50%; }

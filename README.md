@@ -35,9 +35,14 @@
 
 ## 水面实验（本地 ripple-water 分支）
 
-这是从原版单独克隆的版本，仅修改星图背景及点亮弹窗出现的时机。点位参数、插画、结果图和现场打卡入口沿用原版。
+这是从原版单独克隆的水面动效版本。点位参数、插画、结果图和现场打卡入口沿用原版。
 
-在本目录运行 `python3 -m http.server 8770 --bind 127.0.0.1`，打开 [水波演示](http://127.0.0.1:8770/?demo=1)。底部三站可以任意顺序点亮；点击「重置」可以重看。演示进度与正式打卡分开保存。
+在本目录运行 `python3 -m http.server 8770 --bind 127.0.0.1`，打开 [水波演示](http://127.0.0.1:8770/?demo=1)。底部三站可以任意顺序点亮；点击「重置」可以重看。演示进度与正式打卡分开保存。也可以双击 `index.html` 体验动效；生成和保存结果图请使用上面的网页地址。
 
-- 水面使用 `assets/water-dusk.jpg`，水下是原画 `assets/bg.jpg`。波心从页面实际星位读取。前两次让局部原画透出来，第三次让水纹扫过最远的角落，回到未加滤镜的原画。
-- `water.js` 管理折射、显影及进度恢复。无 WebGL 时使用相同水面和柔边遮罩；开启「减少动态效果」时直接显示对应的静态进度。完成或静止后不持续绘制。
+- 开场先呈现水面反光、水下水母和三只飞行中的蓝蝶。触水会起涟漪，前两颗星从各自的星位逐步揭开原画局部，第三颗让全画浮现，再显示点亮弹窗。
+- `water.js` 管理水波、折射和显影，`water-scene.js` 绘制水母、蝴蝶和水花。无 WebGL 时自动使用二维版。可用星图右下角的按钮暂停水面动效；系统开启「减少动态效果」时，直接显示对应的静态进度。
+- `content-preview.js` 是直接打开文件时使用的文案副本。改动 `content.json` 后，如需维护离线预览，可运行以下命令同步；正常网页始终读取 `content.json`。
+
+```sh
+node -e 'const fs = require("node:fs"); fs.writeFileSync("content-preview.js", "// Offline preview copy of content.json. The website reads content.json directly.\nwindow.airstarPreviewContent = " + fs.readFileSync("content.json", "utf8").trimEnd() + ";\n");'
+```
