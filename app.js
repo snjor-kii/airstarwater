@@ -29,6 +29,7 @@
   }
   const SPOTS = T.spots;
   const BG = 'assets/bg.jpg?v=8';
+  const TITLE = 'assets/title.png?v=2';
   const STORE = DEMO ? 'airstar-water-demo' : 'airstarwater-live';
   const STAR = 'M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z';
   const SANS = 'system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
@@ -239,7 +240,7 @@
   }
 
   async function makeResult() {
-    const img = await loadImg(BG);
+    const [img, title] = await Promise.all([loadImg(BG), loadImg(TITLE)]);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const W = 1080, H = Math.round(W * img.height / img.width);
     const c = document.createElement('canvas');
@@ -299,8 +300,11 @@
     posterText(ctx, R.footer, L, H * .931, {size: 25, weight: 700, maxWidth: block});
     posterText(ctx, R.credits, L, H * .931 + 35, {size: 20, color: muted, maxWidth: block});
 
-    wash(ctx, W * .773, H * .928, W * .3, H * .088, .61);
-    posterText(ctx, R.artTitle, W - L, H * .941, {size: 67, weight: 750, color: blue, align: 'right', maxWidth: 445});
+    const tw = W * .5, th = tw * title.height / title.width;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,255,255,.95)'; ctx.shadowBlur = 18;
+    ctx.drawImage(title, W - tw - W * .07, H - th - H * .05, tw, th);
+    ctx.restore();
 
     return c.toDataURL('image/jpeg', .9);
   }

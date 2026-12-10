@@ -92,7 +92,6 @@ window.airstarPreviewContent = {
     "noRank": "三颗星都亮了",
     "footer": "艾热 AIR · 太热爱杭州站",
     "credits": "策划 / @整点玫瑰",
-    "artTitle": "千里又万里",
     "fileName": "太热爱杭州站-打卡成功.jpg"
   },
 
