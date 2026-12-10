@@ -86,14 +86,13 @@ window.airstarPreviewContent = {
     "eyebrow": "ALL LIT · {total} / {total}",
     "title": ["装载音符", "表达爱"],
     "idPrefix": "@",
-    "rankBefore": "你是",
     "rankPrefix": "第",
     "rankSuffix": "位",
     "rankAfter": "点亮三颗星的人",
-    "noRank": "三颗星都亮了。",
-    "invite": ["空气罐头收集星光，", "也寄存你想对他说的话。"],
+    "noRank": "三颗星都亮了",
     "footer": "艾热 AIR · 太热爱杭州站",
-    "credits": "Credits  策划@整点玫瑰",
+    "credits": "策划 / @整点玫瑰",
+    "artTitle": "千里又万里",
     "fileName": "太热爱杭州站-打卡成功.jpg"
   },
 

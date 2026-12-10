@@ -29,15 +29,13 @@
   }
   const SPOTS = T.spots;
   const BG = 'assets/bg.jpg?v=8';
-  const TITLE = 'assets/title.png?v=2'; // 「千里又万里」手写标题，蓝色透明底
-  const STORE = DEMO ? 'airstar-water-demo' : 'airstar-v2';
+  const STORE = DEMO ? 'airstar-water-demo' : 'airstarwater-live';
   const STAR = 'M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z';
-  const SERIF = '"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif';
-  const SANS = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  const SANS = 'system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const byId = Object.fromEntries(SPOTS.map(s => [s.id, s]));
 
   // 「第几位」计数：Abacus 免费计数服务，每次 hit 加一并返回当前值；演示模式用单独的命名空间，不污染正式数据
-  const COUNTER = `https://abacus.jasoncameron.dev/hit/${DEMO ? 'aircans-airstar-demo' : 'aircans-airstar'}/`;
+  const COUNTER = `https://abacus.jasoncameron.dev/hit/${DEMO ? 'aircans-airstarwater-demo' : 'aircans-airstarwater'}/`;
   async function hit(key) {
     if (localFile) return null;
     const ctrl = new AbortController();
@@ -201,20 +199,13 @@
   // ---------- 结果图：用同一张插画做底，文字和星星都放在人物以外的留白处 ----------
   const loadImg = src => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 
-  function glowText(ctx, text, x, y, { size, font = SERIF, italic = false, color = '#1d4657', spacing = 0, glow = 16 }) {
-    ctx.font = `${italic ? 'italic ' : ''}${size}px ${font}`;
+  function posterText(ctx, text, x, y, {size, weight = 500, color = '#1d4657', align = 'left', maxWidth = 1080}) {
+    ctx.save();
+    ctx.font = weight + ' ' + size + 'px ' + SANS;
     ctx.fillStyle = color;
-    ctx.shadowColor = 'rgba(255,255,255,.95)';
-    ctx.shadowBlur = glow;
-    for (let k = 0; k < 2; k++) {
-      let cx = x;
-      if (!spacing) ctx.fillText(text, cx, y);
-      else for (const ch of text) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; }
-    }
-    ctx.shadowBlur = 0;
-    let w = ctx.measureText(text).width;
-    if (spacing) w += spacing * [...text].length;
-    return w;
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y, maxWidth);
+    ctx.restore();
   }
 
   function wash(ctx, x, y, rx, ry, a) {
@@ -248,81 +239,68 @@
   }
 
   async function makeResult() {
-    const [img, title] = await Promise.all([loadImg(BG), loadImg(TITLE)]);
+    const img = await loadImg(BG);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const W = 1080, H = Math.round(W * img.height / img.width);
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, W, H);
-    ctx.textBaseline = 'alphabetic';
-    const L = W * .06;
-
-    // 左上留白：标题（人物头部从画面 40% 宽度往右才开始）
-    wash(ctx, W * .2, H * .1, W * .34, H * .1, .6);
+    const L = 66, block = 348;
     const R = T.result;
-    glowText(ctx, tpl(R.eyebrow, { total: SPOTS.length }), L, H * .05, { size: 22, font: 'Georgia,serif', italic: true, color: '#477F9A', spacing: 3 });
-    R.title.forEach((t, i) => glowText(ctx, t, L, H * (.1 + i * .048), { size: 66, spacing: 6 }));
+    const blue = '#245775', muted = '#35617a';
 
-    // 三颗星，位置和星图页一致
+    // Keep the typography in the pale margins so the illustration stays prominent.
+    wash(ctx, W * .18, H * .105, W * .35, H * .15, .69);
+    posterText(ctx, tpl(R.eyebrow, {total: SPOTS.length}), L, H * .053,
+      {size: 25, weight: 650, color: muted, maxWidth: block});
+    R.title.forEach((line, i) => posterText(ctx, line, L, H * .104 + i * 76,
+      {size: 64, weight: 750, maxWidth: block}));
+
     SPOTS.forEach(s => {
       const x = W * s.x / 100, y = H * s.y / 100;
       drawStar(ctx, x, y, W * .034);
-      ctx.font = `24px ${SERIF}`;
-      const w = ctx.measureText(s.name).width + 4 * [...s.name].length;
-      glowText(ctx, s.name, x - w / 2, y + W * .075, { size: 24, color: '#2f6f8f', spacing: 4 });
+      const labelY = y + W * .069;
+      wash(ctx, x, labelY - 8, W * .088, H * .036, .58);
+      posterText(ctx, s.name, x, labelY, {size: 25, weight: 650, color: blue, align: 'center', maxWidth: 140});
     });
 
-    // 左下留白：第几位 + 打卡记录 + 寄语引导 + 署名
-    wash(ctx, W * .22, H * .8, W * .4, H * .22, .62);
-    let y = H * .64;
-    if (state.name) {
-      // @ 用斜体西文，名字用正体（中文不做斜体）；太长时先缩小字号，再截断加省略号，不压到人物
-      const max = W * .3;
-      const width = (name, size) => {
-        ctx.font = `italic ${size}px Georgia,serif`; const a = ctx.measureText(R.idPrefix).width;
-        ctx.font = `${size}px ${SERIF}`; return a + 5 + ctx.measureText(name).width + 2 * [...name].length;
-      };
-      let name = state.name, size = 26;
-      while (size > 20 && width(name, size) > max) size -= 2;
-      while ([...name].length > 1 && width(name, size) > max) name = [...name].slice(0, -2).join('') + '…';
-      const py = y - H * .034;
-      const aw = glowText(ctx, R.idPrefix, L, py, { size, font: 'Georgia,serif', italic: true, color: '#3d86ad', glow: 14 });
-      glowText(ctx, name, L + aw + 5, py, { size, color: '#3d86ad', spacing: 2, glow: 14 });
-    }
+    // One compact completion block, then the event and credits at the bottom edge.
+    wash(ctx, W * .18, H * .791, W * .36, H * .2, .69);
+    wash(ctx, W * .16, H * .936, W * .28, H * .094, .57);
+    const markY = H * .705;
+    ctx.fillStyle = '#5a95ba';
+    ctx.fillRect(L, markY, 44, 2);
     if (state.all) {
-      glowText(ctx, R.rankBefore, L, y, { size: 30, spacing: 4 });
-      y += H * .062;
-      const dw = glowText(ctx, R.rankPrefix, L, y, { size: 34, spacing: 2 });
-      const nw = glowText(ctx, num(state.all), L + dw + 10, y, { size: 104, font: 'Georgia,serif', italic: true, color: '#3d86ad', glow: 20 });
-      glowText(ctx, R.rankSuffix, L + dw + nw + 24, y, { size: 34, spacing: 2 });
-      y += H * .038;
-      glowText(ctx, R.rankAfter, L, y, { size: 30, spacing: 4 });
+      const value = num(state.all);
+      const weight = 750;
+      ctx.font = weight + ' 78px ' + SANS;
+      const size = Math.min(78, Math.floor(78 * (block - 86) / ctx.measureText(value).width));
+      ctx.font = weight + ' ' + size + 'px ' + SANS;
+      const x = L + 38, y = markY + 104;
+      const width = ctx.measureText(value).width;
+      posterText(ctx, R.rankPrefix, L, y, {size: 29, weight: 650, color: blue});
+      posterText(ctx, value, x, y, {size, weight, color: blue});
+      posterText(ctx, R.rankSuffix, x + width + 13, y, {size: 29, weight: 650, color: blue});
+      posterText(ctx, R.rankAfter, L, y + 46, {size: 30, weight: 600, maxWidth: block});
     } else {
-      glowText(ctx, R.noRank, L, y + H * .04, { size: 34, spacing: 3 });
-      y += H * .07;
+      posterText(ctx, R.noRank, L, markY + 81, {size: 41, weight: 750, maxWidth: block});
     }
-    y += H * .022;
-    ctx.fillStyle = 'rgba(41,79,98,.35)';
-    ctx.fillRect(L, y, W * .3, 1.5);
-    SPOTS.forEach((s, i) => {
-      const r = state.stars[s.id] || {};
-      const ry = y + H * .026 + i * H * .022;
-      glowText(ctx, `${s.name}  ${fmt(r.t || Date.now())}`, L, ry, { size: 20, font: SANS, color: '#294F62' });
-    });
-    y += H * .026 + SPOTS.length * H * .022 + H * .02;
-    R.invite.forEach((t, i) =>
-      glowText(ctx, t, L, y + i * H * .024, { size: 25, spacing: 2 }));
+    if (state.name) {
+      const chars = [...state.name];
+      ctx.font = '500 26px ' + SANS;
+      const handle = () => R.idPrefix + chars.join('');
+      let id = handle();
+      while (chars.length > 1 && ctx.measureText(id).width > block) {
+        chars.pop(); id = handle() + '…';
+      }
+      posterText(ctx, id, L, markY + (state.all ? 204 : 132), {size: 26, color: muted, maxWidth: block});
+    }
+    posterText(ctx, R.footer, L, H * .931, {size: 25, weight: 700, maxWidth: block});
+    posterText(ctx, R.credits, L, H * .931 + 35, {size: 20, color: muted, maxWidth: block});
 
-    glowText(ctx, R.footer, L, H * .948, { size: 23, spacing: 3 });
-    glowText(ctx, R.credits, L, H * .948 + 32, { size: 17, font: `Georgia,${SERIF}`, color: '#477F9A', spacing: 1 });
-
-    // 右下角：「千里又万里」标题，可以压在人物腿部
-    const tw = W * .5, th = tw * title.height / title.width;
-    ctx.save();
-    ctx.shadowColor = 'rgba(255,255,255,.95)'; ctx.shadowBlur = 18;
-    ctx.drawImage(title, W - tw - W * .07, H - th - H * .05, tw, th);
-    ctx.restore();
+    wash(ctx, W * .773, H * .928, W * .3, H * .088, .61);
+    posterText(ctx, R.artTitle, W - L, H * .941, {size: 67, weight: 750, color: blue, align: 'right', maxWidth: 445});
 
     return c.toDataURL('image/jpeg', .9);
   }
