@@ -3,10 +3,41 @@ const LagoonScene = (() => {
   const tau = Math.PI * 2;
   const {sin, cos} = Math;
   const jellyfish = [
-    {x: .265, y: .676, size: .077, phase: .5, alpha: .88},
-    {x: .42, y: .805, size: .052, phase: 2.3, alpha: .59},
-    {x: .705, y: .425, size: .039, phase: 4, alpha: .48},
+    {x: .265, y: .676, size: .091, phase: .5, alpha: .53},
+    {x: .42, y: .805, size: .055, phase: 2.3, alpha: .28},
   ];
+
+  // A still reflection plate. Stretch the pigment horizontally and warp it on
+  // several scales, so the height field can bend individual brush marks.
+  function paintWater(ctx, w, h) {
+    const clamp = n => Math.max(0, Math.min(1, n));
+    const mix = (a, b, s) => a + (b - a) * s;
+    const ease = s => s * s * (3 - 2 * s);
+    function pigment(x, y) {
+      let n = Math.imul(x, 1836311903) ^ Math.imul(y, 2971215073);
+      n = Math.imul(n ^ (n >>> 13), 1597334677);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    }
+    function wash(x, y) {
+      const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j);
+      return mix(mix(pigment(i,j), pigment(i+1,j), u), mix(pigment(i,j+1), pigment(i+1,j+1), u), v) - .5;
+    }
+    const plate = ctx.createImageData(w, h);
+    const palest = [219, 233, 239], deep = [102, 133, 160];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = i / (w - 1), y = j / (h - 1);
+      const light = ease(clamp(.07 + y * .71 + x * .24 + .11 * wash(x*3, y*4)));
+      const shift = wash(x*3.1+4, y*5.7) * .083 + wash(x*8.3, y*12+3) * .021;
+      const v = y - .145*x + shift;
+      const brush = 34*wash(x*4.4+2, v*17+6) + 21*wash(x*12.3, v*41) + 11*wash(x*22.7, v*91);
+      const haze = 20*wash(x*3.15, v*7.9+3);
+      const grain = 5*(pigment(i+123,j+392) - .5);
+      const k = (j * w + i) * 4;
+      for (let c = 0; c < 3; c++) plate.data[k+c] = mix(palest[c], deep[c], light) + (brush+haze+grain) * (1-.20*c);
+      plate.data[k+3] = 255;
+    }
+    ctx.putImageData(plate, 0, 0);
+  }
 
   function underwater(ctx, w, h, t) {
     ctx.clearRect(0, 0, w, h);
@@ -70,7 +101,7 @@ const LagoonScene = (() => {
       ctx.strokeStyle = 'rgba(235,255,251,.39)'; ctx.stroke();
       ctx.restore();
     }
-    for (let i = 0; i < 19; i++) {
+    for (let i = 0; i < 11; i++) {
       const p = ((i * .1567 + t * (.017 + .003 * (i % 3))) % 1);
       const x = (i * .3583 % 1 * .7 + .12 + .014 * sin(i + t)) * w;
       const y = (.97 - .63 * p) * h;
@@ -126,64 +157,41 @@ const LagoonScene = (() => {
     ctx.restore();
   }
 
-  // Used only without WebGL: slow reflections under the jellyfish and clean pools.
-  function fallbackBed(ctx, w, h, t, under) {
-    ctx.clearRect(0, 0, w, h);
-    ctx.lineWidth = 1.05;
-    for (let pass = 0; pass < 2; pass++) for (let i = -5; i < 17; i++) {
-      const light = ctx.createLinearGradient(0, h * .1, w, h * .94);
-      light.addColorStop(0, 'rgba(243,255,252,0)');
-      light.addColorStop(.45, 'rgba(208,255,247,.27)');
-      light.addColorStop(1, 'rgba(199,245,252,.03)');
-      ctx.strokeStyle = light;
-      ctx.beginPath();
-      for (let j = 0; j <= 50; j++) {
-        const v = j / 50;
-        const u = i * .111 + .18 * v + .033 * sin(v * 15 + i * .77 + t * .69) + .023 * cos(v * 29 - i * .52 - t * .47);
-        const x = (pass ? v : u) * w, y = (pass ? u : v) * h;
-        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    ctx.drawImage(under, 0, 0, w, h);
+  function splashPaths(strength) {
+    return Array.from({length: strength > .80 ? 5 : 3}, (_, i) => ({
+      dx: cos(i * 2.39 + .64), dy: sin(i * 2.39 + .64) * .51,
+      reach: .024 + .008 * (i % 3), lift: (.068 + .027 * (i % 3)) * strength,
+      time: .21 + .04 * i, size: .00155 + (i % 3) * .00055,
+    }));
   }
-  function ripple(ctx, w, h, event, t, gpu, visible) {
-    const {x, y, born, strong} = event;
-    const age = t - born;
-    if (age < 0 || age > 2.6) return;
-    const life = Math.exp(-1.6 * age) * visible;
-    const cx = w * x, cy = h * y;
-    if (!gpu) {
-      for (let j = 0; j < 3; j++) {
-        const r = w * ((age - j * .096) * (strong ? .47 : .27) + .007);
-        if (r <= 0) continue;
-        ctx.beginPath(); ctx.arc(cx, cy + 1.6, r, 0, tau);
-        ctx.lineWidth = strong ? 2 : 1.2; ctx.strokeStyle = 'rgba(13,81,128,' + .25 * life + ')'; ctx.stroke();
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, tau);
-        ctx.lineWidth = strong ? 1.6 : .85; ctx.strokeStyle = 'rgba(222,255,253,' + .66 * life + ')'; ctx.stroke();
-      }
+  function splash(ctx, w, h, {x, y, born, paths}, t, opacity) {
+    for (const path of paths) {
+      const p = (t - born) / path.time;
+      if (p < 0 || p >= 1) continue;
+      const r = w * (.006 + path.reach * p);
+      const z = w * p * (1 - p) * path.lift;
+      droplet(ctx, w*x + r*path.dx, h*y + r*path.dy - z, w*path.size, 0, opacity * (1-p*.46));
     }
-    if (!strong || age > .58) return;
-    // Beads leave the crown on ballistic paths and fall back into the surface.
-    const l = age / .58;
-    ctx.fillStyle = '#f5ffff';
-    for (let i = 0; i < 11; i++) {
-      const a = i * tau / 11;
-      const radius = w * (.021 + l * (.03 + (i % 4) * .012));
-      const z = w * l * (1 - l) * (.20 + (i % 3) * .045);
-      ctx.globalAlpha = (.86 - .57 * l) * visible;
-      ctx.beginPath(); ctx.arc(cx + radius * cos(a), cy + .41 * radius * sin(a) - z, w * (.0015 + .0013 * (i % 3)) * (1 - .6 * l), 0, tau); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
   }
-  function fallingDrop(ctx, w, h, x, y, p, alpha) {
-    ctx.save();
-    ctx.translate(w * x, h * y - w * .12 * (1 - p * p));
-    ctx.globalAlpha = Math.min(1, p * 4) * alpha;
-    ctx.beginPath(); ctx.ellipse(0, 0, w * .0031, w * (.0055 + p * .004), .15, 0, tau);
-    ctx.fillStyle = '#ecffffb5'; ctx.fill();
-    ctx.strokeStyle = '#347c9a78'; ctx.lineWidth = .66; ctx.stroke();
+  function droplet(ctx, x, y, r, tail, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+    if (tail > 0) {
+      const light = ctx.createLinearGradient(0, -tail, 0, 0);
+      light.addColorStop(0, 'rgba(239,248,255,0)');
+      light.addColorStop(1, 'rgba(229,245,253,.86)');
+      ctx.strokeStyle = light; ctx.lineWidth = r * 1.15;
+      ctx.beginPath(); ctx.moveTo(r*.65, -tail); ctx.lineTo(0, 0); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r*(tail ? 1.44 : 1.10), .16, 0, tau);
+    ctx.fillStyle = 'rgba(70,103,138,.63)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r*.12, -r*.31, r*.71, r*.57, .16, 0, tau);
+    ctx.fillStyle = '#f1f9ff'; ctx.fill();
     ctx.restore();
   }
-  return {underwater, fallbackBed, flight, butterfly, ripple, fallingDrop};
+  function fallingDrop(ctx, w, h, x, y, p, alpha, strong) {
+    const fall = w * (strong ? .29 : .23);
+    const a = strong ? 1 : .67;
+    droplet(ctx, w*x + w*.017*(1-p), h*y - fall*(1-p*p), w*.0038*a, w*(.007+.025*p)*a, Math.min(1, p*5)*alpha);
+  }
+  return {paintWater, underwater, flight, butterfly, splashPaths, splash, fallingDrop};
 })();
