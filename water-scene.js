@@ -2,115 +2,88 @@
 const LagoonScene = (() => {
   const tau = Math.PI * 2;
   const {sin, cos} = Math;
-  const jellyfish = [
-    {x: .265, y: .676, size: .091, phase: .5, alpha: .53},
-    {x: .42, y: .805, size: .055, phase: 2.3, alpha: .28},
-  ];
-
-  // A still reflection plate. Stretch the pigment horizontally and warp it on
-  // several scales, so the height field can bend individual brush marks.
-  function paintWater(ctx, w, h) {
-    const clamp = n => Math.max(0, Math.min(1, n));
-    const mix = (a, b, s) => a + (b - a) * s;
-    const ease = s => s * s * (3 - 2 * s);
-    function pigment(x, y) {
-      let n = Math.imul(x, 1836311903) ^ Math.imul(y, 2971215073);
-      n = Math.imul(n ^ (n >>> 13), 1597334677);
-      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  // Print the jellyfish into the paper wash once. The only movement they can
+  // receive is the same local surface refraction as the pigment around them.
+  function paintWater(ctx, w, h, wash) {
+    if (wash) {
+      ctx.drawImage(wash, 0, 0, w, h);
+    } else {
+      const blue = ctx.createLinearGradient(w*.08, 0, w*.92, h);
+      blue.addColorStop(0, '#ecfaff');
+      blue.addColorStop(.46, '#caedf9');
+      blue.addColorStop(1, '#9cd9f4');
+      ctx.fillStyle = blue;
+      ctx.fillRect(0, 0, w, h);
     }
-    function wash(x, y) {
-      const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j);
-      return mix(mix(pigment(i,j), pigment(i+1,j), u), mix(pigment(i,j+1), pigment(i+1,j+1), u), v) - .5;
-    }
-    const plate = ctx.createImageData(w, h);
-    const palest = [219, 233, 239], deep = [102, 133, 160];
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const x = i / (w - 1), y = j / (h - 1);
-      const light = ease(clamp(.07 + y * .71 + x * .24 + .11 * wash(x*3, y*4)));
-      const shift = wash(x*3.1+4, y*5.7) * .083 + wash(x*8.3, y*12+3) * .021;
-      const v = y - .145*x + shift;
-      const brush = 34*wash(x*4.4+2, v*17+6) + 21*wash(x*12.3, v*41) + 11*wash(x*22.7, v*91);
-      const haze = 20*wash(x*3.15, v*7.9+3);
-      const grain = 5*(pigment(i+123,j+392) - .5);
-      const k = (j * w + i) * 4;
-      for (let c = 0; c < 3; c++) plate.data[k+c] = mix(palest[c], deep[c], light) + (brush+haze+grain) * (1-.20*c);
-      plate.data[k+3] = 255;
-    }
-    ctx.putImageData(plate, 0, 0);
+    jellyfishPrint(ctx, w*.194, h*.743, w*.094, -.24, .71);
+    jellyfishPrint(ctx, w*.405, h*.858, w*.056, .16, .43);
   }
 
-  function underwater(ctx, w, h, t) {
-    ctx.clearRect(0, 0, w, h);
-    for (const {x, y, size, phase, alpha} of jellyfish) {
-      const pulse = t * 1.65 + phase;
-      const open = .93 + .11 * sin(pulse);
-      ctx.save();
-      ctx.translate(w * (x + .025 * sin(t * .29 + phase)), h * (y + .025 * cos(t * .36 + phase) - .004 * sin(pulse)));
-      ctx.rotate(.16 * sin(t * .56 + phase) - .12);
-      ctx.scale(w * size, w * size);
-      ctx.globalAlpha = alpha;
-      ctx.lineCap = 'round';
+  function jellyfishPrint(ctx, x, y, size, tilt, opacity) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.scale(size, size);
+    ctx.globalAlpha = opacity;
+    ctx.lineCap = 'round';
 
-      // Different lengths and amplitudes give each drifting filament its own wake.
-      for (let i = 0; i < 10; i++) {
-        const root = (i - 4.5) * open * .103;
-        const length = .72 + .6 * (.5 + .5 * sin(i * 7.7 + phase));
-        ctx.beginPath(); ctx.moveTo(root, .03);
-        for (let j = 1; j <= 18; j++) {
-          const p = j / 18;
-          ctx.lineTo(root * (1 - .18 * p) + p * (.16 * sin(p * 7 - t * 2 + i * .54) - .13 * p), .03 + p * length);
-        }
-        const white = ctx.createLinearGradient(0, 0, 0, length);
-        white.addColorStop(0, 'rgba(244,254,255,.65)');
-        white.addColorStop(.48, 'rgba(203,246,248,.51)');
-        white.addColorStop(1, 'rgba(172,229,246,0)');
-        ctx.strokeStyle = white; ctx.lineWidth = i % 4 ? .014 : .028; ctx.stroke();
-      }
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath(); ctx.moveTo(i * .12, -.12);
-        for (let j = 1; j <= 24; j++) {
-          const p = j / 24;
-          ctx.lineTo(i * (.11 + .09 * p) + .065 * sin(p * 15 - t * 2 + i) * p, p * (.78 - .13 * Math.abs(i)));
-        }
-        ctx.strokeStyle = 'rgba(230,254,255,.27)'; ctx.lineWidth = .065; ctx.stroke();
-        ctx.strokeStyle = 'rgba(248,255,255,.36)'; ctx.lineWidth = .023; ctx.stroke();
-      }
-      ctx.scale(open, 1.09 - .13 * sin(pulse));
-      ctx.beginPath(); ctx.moveTo(-.62, .015);
-      ctx.bezierCurveTo(-.69, -.23, -.39, -.62, -.03, -.64);
-      ctx.bezierCurveTo(.31, -.65, .64, -.35, .63, .018);
-      for (let i = 6; i > 0; i--) {
-        const x = -.62 + (i - 1) * (1.25 / 6);
-        ctx.quadraticCurveTo(x + .1, .16 - .065 * Math.abs(i - 3.5), x, .02 + .07 * sin(i * .46));
-      }
-      ctx.closePath();
-      const bell = ctx.createLinearGradient(0, -.66, .15, .16);
-      bell.addColorStop(0, 'rgba(246,255,255,.93)');
-      bell.addColorStop(.42, 'rgba(220,251,250,.48)');
-      bell.addColorStop(.76, 'rgba(184,237,250,.14)');
-      bell.addColorStop(1, 'rgba(232,254,252,.7)');
-      ctx.fillStyle = bell; ctx.fill();
-      ctx.strokeStyle = 'rgba(242,255,253,.54)'; ctx.lineWidth = .017; ctx.stroke();
-      ctx.strokeStyle = 'rgba(230,255,252,.32)'; ctx.lineWidth = .017;
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath(); ctx.moveTo(-.068, -.60);
-        ctx.quadraticCurveTo(i * .235, -.39, i * .21, .065);
-        ctx.stroke();
-      }
-      ctx.beginPath(); ctx.ellipse(0, .026, .60, .077, 0, 0, tau);
-      ctx.strokeStyle = 'rgba(235,255,251,.39)'; ctx.stroke();
-      ctx.restore();
+    for (let i = 0; i < 8; i++) {
+      const root = (i - 3.5) * .127;
+      const length = .78 + .53 * (.5 + .5 * sin(i * 8.2 + tilt));
+      const ink = ctx.createLinearGradient(0, 0, 0, length);
+      ink.addColorStop(0, 'rgba(91,151,202,.49)');
+      ink.addColorStop(.34, 'rgba(130,180,216,.36)');
+      ink.addColorStop(1, 'rgba(197,233,249,0)');
+      ctx.beginPath();
+      ctx.moveTo(root, .04);
+      ctx.bezierCurveTo(root+.17, length*.31, root-.17, length*.62, root+.14*sin(i*5.1), length);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = i % 3 ? .017 : .026;
+      ctx.stroke();
     }
-    for (let i = 0; i < 11; i++) {
-      const p = ((i * .1567 + t * (.017 + .003 * (i % 3))) % 1);
-      const x = (i * .3583 % 1 * .7 + .12 + .014 * sin(i + t)) * w;
-      const y = (.97 - .63 * p) * h;
-      const r = (.0009 + (i % 4) * .00036) * w;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, tau);
-      ctx.fillStyle = 'rgba(228,255,254,.6)';
-      ctx.globalAlpha = sin(Math.PI * p) * (.25 + (i % 3) * .13); ctx.fill();
+    for (let i = -1; i <= 1; i++) {
+      const x = i * .115;
+      ctx.beginPath();
+      ctx.moveTo(x, -.08);
+      ctx.bezierCurveTo(x + .18, .18, x - .14, .32, x + .1*i, .69 - .11*Math.abs(i));
+      ctx.strokeStyle = 'rgba(234,250,255,.46)';
+      ctx.lineWidth = .061;
+      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.moveTo(-.62, .045);
+    ctx.bezierCurveTo(-.66, -.24, -.36, -.64, -.045, -.647);
+    ctx.bezierCurveTo(.27, -.66, .62, -.36, .64, .012);
+    ctx.quadraticCurveTo(.54, .169, .39, .094);
+    ctx.quadraticCurveTo(.2, .178, .04, .112);
+    ctx.quadraticCurveTo(-.12, .183, -.28, .104);
+    ctx.quadraticCurveTo(-.52, .159, -.62, .045);
+    ctx.closePath();
+    const bell = ctx.createLinearGradient(-.16, -.63, .1, .15);
+    bell.addColorStop(0, 'rgba(246,253,255,.9)');
+    bell.addColorStop(.33, 'rgba(222,244,253,.61)');
+    bell.addColorStop(.72, 'rgba(133,188,225,.16)');
+    bell.addColorStop(1, 'rgba(101,158,208,.42)');
+    ctx.fillStyle = bell;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(116,174,215,.37)';
+    ctx.lineWidth = .019;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(247,254,255,.53)';
+    ctx.lineWidth = .028;
+    ctx.beginPath();
+    ctx.moveTo(-.47, -.23);
+    ctx.quadraticCurveTo(-.31, -.53, -.063, -.565);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(132,183,219,.33)';
+    ctx.lineWidth = .015;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-.047, -.61);
+      ctx.quadraticCurveTo(i * .19, -.41, i * .24 + .02, .079);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   const forewing = new Path2D('M0 3C6-10 16-21 28-23C34-24 37-21 36-16C34-8 31-6 27-4C26 0 20 0 16 2L0 5Z');
@@ -193,5 +166,5 @@ const LagoonScene = (() => {
     const a = strong ? 1 : .67;
     droplet(ctx, w*x + w*.017*(1-p), h*y - fall*(1-p*p), w*.0038*a, w*(.007+.025*p)*a, Math.min(1, p*5)*alpha);
   }
-  return {paintWater, underwater, flight, butterfly, splashPaths, splash, fallingDrop};
+  return {paintWater, flight, butterfly, splashPaths, splash, fallingDrop};
 })();

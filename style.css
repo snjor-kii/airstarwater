@@ -129,7 +129,7 @@ button{font:inherit;cursor:pointer}
 .water-film, .water-bed, .water-over, .water-shade { display: block; }
 .water-bed {
   opacity: calc(1 - var(--open, 0));
-  background: linear-gradient(150deg, #dce9ef, #a5bfce 58%, #6b8ca6);
+  background: linear-gradient(150deg, #ecfaff, #caedf9 58%, #9cd9f4);
 }
 .water-clearing {
   background: url(assets/bg.jpg?v=8) center / cover;

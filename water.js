@@ -59,12 +59,16 @@ function createWaterSurface(sky, spots) {
   const overlay = canvas.getContext('2d');
   const bg = bed.getContext('2d');
   const shade = surface.querySelector('.water-shade');
-  const reflection = document.createElement('canvas');
-  reflection.width = 336; reflection.height = 491;
-  LagoonScene.paintWater(reflection.getContext('2d'), reflection.width, reflection.height);
-  const under = document.createElement('canvas');
-  under.width = 336; under.height = 491;
-  const seaLife = under.getContext('2d');
+  const plate = document.createElement('canvas');
+  plate.width = 720; plate.height = 1052;
+  const pigment = plate.getContext('2d');
+  LagoonScene.paintWater(pigment, plate.width, plate.height);
+  const wash = new Image();
+  wash.src = new URL('assets/water-wash.jpg', document.baseURI).href;
+  const washReady = wash.decode().then(() => {
+    LagoonScene.paintWater(pigment, plate.width, plate.height, wash);
+    if (!gpu) refresh();
+  }, () => {});
   const clearings = surface.querySelector('.water-clearings');
   const motionButton = sky.querySelector('.water-motion');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,7 +79,7 @@ function createWaterSurface(sky, spots) {
     return pool;
   });
   const waves = lagoonWaves();
-  const paintFallback = bg && lagoonCanvas(bg, shade, reflection, waves);
+  const paintFallback = bg && lagoonCanvas(bg, shade, plate, waves);
   const step = 1 / 120;
   const fall = .30;
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
@@ -211,12 +215,11 @@ function createWaterSurface(sky, spots) {
     const levels = [0, .73, .91, 1];
     const exposure = phase ? lerp(levels[count - 1], levels[count], smooth(progress * 2.2)) : levels[count];
     const finish = finale ? smooth((progress - .69) / .31) : 0;
-    if (seaLife) LagoonScene.underwater(seaLife, under.width, under.height, time);
     waves.pack();
     if (gpu) {
       gpu.draw(poolData, ar, exposure, finish);
     } else {
-      paintFallback?.(w, h, under, finish);
+      paintFallback?.(w, h, finish);
       fallbackPools(poolData, exposure, finish);
     }
     if (overlay) {
@@ -321,8 +324,8 @@ function createWaterSurface(sky, spots) {
   async function prepare() {
     if (location.protocol === 'file:' || spots.length !== 3) return;
     try {
-      await art.decode();
-      gpu = lagoonOptics(film, art, under, reflection, waves);
+      await Promise.all([art.decode(), washReady]);
+      gpu = lagoonOptics(film, art, plate, waves);
       if (!gpu) return;
       bed.hidden = true; shade.hidden = true; clearings.hidden = true; film.hidden = false; refresh();
     } catch (error) { console.warn('Water optics unavailable; using canvas.', error); useFallback(); }
@@ -335,22 +338,21 @@ function createWaterSurface(sky, spots) {
 
 // Canvas keeps the same moving slopes when WebGL is unavailable. The clearings
 // stay in CSS so an index.html file opened directly can still use the painting.
-function lagoonCanvas(ctx, shade, reflection, waves) {
+function lagoonCanvas(ctx, shade, plate, waves) {
   const light = document.createElement('canvas');
   light.width = waves.nx; light.height = waves.ny;
   const low = light.getContext('2d');
   const target = shade.getContext('2d');
   if (!low || !target) return null;
   const colors = low.createImageData(waves.nx, waves.ny);
-  return (w, h, under, finish) => {
-    ctx.drawImage(reflection, 0, 0, w, h);
-    ctx.drawImage(under, 0, 0, w, h);
+  return (w, h, finish) => {
+    ctx.drawImage(plate, 0, 0, w, h);
     for (let i = 0; i < waves.pixels.length; i += 4) {
       const x = (waves.pixels[i]-128)/170, y = (waves.pixels[i+1]-128)/170, curve = (waves.pixels[i+2]-128)/170;
       const light = (-.43 * x - .90 * y) * 2.6 - curve * 1.48;
-      colors.data[i] = light > 0 ? 239 : 34;
-      colors.data[i+1] = light > 0 ? 249 : 56;
-      colors.data[i+2] = light > 0 ? 253 : 87;
+      colors.data[i] = light > 0 ? 247 : 50;
+      colors.data[i+1] = light > 0 ? 253 : 105;
+      colors.data[i+2] = light > 0 ? 255 : 160;
       colors.data[i+3] = 255 * Math.min(light > 0 ? .52 : .37, Math.abs(light) * (light > 0 ? .89 : .66)) * (1 - finish);
     }
     low.putImageData(colors, 0, 0);
@@ -359,14 +361,14 @@ function lagoonCanvas(ctx, shade, reflection, waves) {
   };
 }
 
-function lagoonOptics(canvas, art, under, reflection, waves) {
+function lagoonOptics(canvas, art, plate, waves) {
   const gl = canvas.getContext('webgl', {alpha: false, depth: false, stencil: false, antialias: false});
   if (!gl) return null;
   const vertex = 'attribute vec2 xy; varying vec2 uv; void main(){uv=vec2(xy.x*.5+.5,.5-xy.y*.5); gl_Position=vec4(xy,0.,1.);}';
   const fragment = `
     precision mediump float;
     varying vec2 uv;
-    uniform sampler2D painting, displacement, underwater, reflection;
+    uniform sampler2D painting, displacement, reflection;
     uniform vec3 pools[3];
     uniform float aspect, exposure, finish;
 
@@ -376,8 +378,6 @@ function lagoonOptics(canvas, art, under, reflection, waves) {
       vec2 warp = clamp(wave.xy * .106, vec2(-.032), vec2(.032)) / ratio;
       vec2 displaced = uv + warp;
       vec3 color = texture2D(reflection, displaced).rgb;
-      vec4 life = texture2D(underwater, uv + warp * 1.28);
-      color = mix(color, life.rgb, life.a * .86);
 
       // A broad transition in depth under the wave, without an edge overlay.
       float show = 0.;
@@ -394,8 +394,8 @@ function lagoonOptics(canvas, art, under, reflection, waves) {
       color = mix(color, ink, show * exposure);
       // One light across the surface: a bright shoulder above a shaded slope.
       float strike = dot(wave.xy,vec2(-.43,-.90)) * 2.6 - wave.z * 1.48;
-      color = mix(color, vec3(.133,.22,.34), min(.37,max(0.,-strike)*.66));
-      color = mix(color, vec3(.937,.977,.993), min(.52,max(0.,strike)*.89));
+      color = mix(color, vec3(.196,.412,.627), min(.37,max(0.,-strike)*.66));
+      color = mix(color, vec3(.969,.992,1.), min(.52,max(0.,strike)*.89));
       color = mix(color, texture2D(painting,uv).rgb,finish);
       gl_FragColor = vec4(color,1.);
     }`;
@@ -417,9 +417,9 @@ function lagoonOptics(canvas, art, under, reflection, waves) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(program, 'xy');
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['painting','displacement','underwater','reflection','aspect','exposure','finish','pools[0]']
+  const u = Object.fromEntries(['painting','displacement','reflection','aspect','exposure','finish','pools[0]']
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  for (const [i, name] of ['painting','displacement','underwater','reflection'].entries()) {
+  for (const [i, name] of ['painting','displacement','reflection'].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -427,15 +427,13 @@ function lagoonOptics(canvas, art, under, reflection, waves) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(u[name], i);
     if (i === 1) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,waves.nx,waves.ny,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i === 0 ? art : i === 2 ? under : reflection);
+    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i === 0 ? art : plate);
   }
   const packed = new Float32Array(9);
   return {draw(pools, aspect, exposure, finish) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.activeTexture(gl.TEXTURE1);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,waves.nx,waves.ny,gl.RGBA,gl.UNSIGNED_BYTE,waves.pixels);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,under);
     pools.forEach((p,i) => packed.set(p,i*3)); gl.uniform3fv(u['pools[0]'],packed);
     gl.uniform1f(u.aspect,aspect); gl.uniform1f(u.exposure,exposure); gl.uniform1f(u.finish,finish);
     gl.drawArrays(gl.TRIANGLES,0,3);
